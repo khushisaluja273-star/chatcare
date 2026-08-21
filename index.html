@@ -1,0 +1,331 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>ChatCare — Customer Service Bot</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,500;9..144,600&family=Inter:wght@400;500;600&family=IBM+Plex+Mono:wght@500&display=swap" rel="stylesheet">
+<style>
+:root {
+  --bg: #EDEFEA;
+  --panel: #FFFFFF;
+  --ink: #1F2A24;
+  --ink-soft: #5B6B62;
+  --accent: #2F6F5E;
+  --accent-soft: #E4EEEA;
+  --gold: #C9A227;
+  --bot-bubble: #F4F6F2;
+  --border: #DCE1DA;
+}
+* { box-sizing: border-box; }
+body {
+  margin: 0;
+  background: var(--bg);
+  font-family: 'Inter', sans-serif;
+  color: var(--ink);
+  display: flex;
+  justify-content: center;
+  padding: 48px 16px;
+}
+.page { width: 100%; max-width: 480px; }
+.ticket {
+  background: var(--panel);
+  border: 1px solid var(--border);
+  border-radius: 4px;
+  box-shadow: 0 1px 0 var(--border);
+  overflow: hidden;
+}
+.ticket-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: 12px 20px;
+  border-bottom: 1px dashed var(--border);
+  font-family: 'IBM Plex Mono', monospace;
+  font-size: 12px;
+  letter-spacing: 0.04em;
+  color: var(--ink-soft);
+}
+.status { display: flex; align-items: center; gap: 6px; color: var(--accent); font-weight: 500; }
+.dot {
+  width: 7px; height: 7px; border-radius: 50%; background: var(--accent);
+  animation: pulse 1.8s infinite;
+}
+@keyframes pulse {
+  0%   { box-shadow: 0 0 0 0 rgba(47,111,94,0.45); }
+  70%  { box-shadow: 0 0 0 6px rgba(47,111,94,0); }
+  100% { box-shadow: 0 0 0 0 rgba(47,111,94,0); }
+}
+.brand { padding: 20px 20px 4px; }
+.brand h1 { font-family: 'Fraunces', serif; font-size: 28px; font-weight: 600; margin: 0 0 4px; }
+.brand p { margin: 0; font-size: 13px; color: var(--ink-soft); }
+.chat-window {
+  padding: 16px 20px; height: 320px; overflow-y: auto;
+  display: flex; flex-direction: column; gap: 10px;
+}
+.msg { max-width: 82%; padding: 10px 14px; border-radius: 10px; font-size: 14px; line-height: 1.45; }
+.msg .who { display: block; font-family: 'IBM Plex Mono', monospace; font-size: 10px; letter-spacing: 0.06em; color: var(--ink-soft); margin-bottom: 3px; }
+.msg.bot { background: var(--bot-bubble); align-self: flex-start; border: 1px solid var(--border); }
+.msg.user { background: var(--accent); color: #fff; align-self: flex-end; }
+.msg.user .who { color: rgba(255,255,255,0.75); }
+.quick-replies { display: flex; flex-wrap: wrap; gap: 8px; padding: 0 20px 14px; }
+.chip {
+  border: 1px solid var(--border); background: var(--accent-soft); color: var(--accent);
+  font-size: 12px; font-weight: 500; padding: 6px 12px; border-radius: 20px; cursor: pointer;
+  transition: background 0.15s ease;
+}
+.chip:hover { background: var(--gold); color: #fff; border-color: var(--gold); }
+#chat-form { display: flex; border-top: 1px solid var(--border); }
+#user-input { flex: 1; border: none; padding: 14px 20px; font-size: 14px; font-family: 'Inter', sans-serif; outline: none; color: var(--ink); }
+#chat-form button { border: none; background: var(--ink); color: #fff; padding: 0 22px; font-size: 13px; font-weight: 500; cursor: pointer; transition: background 0.15s ease; }
+#chat-form button:hover { background: var(--accent); }
+.footnote { text-align: center; font-size: 11px; color: var(--ink-soft); margin-top: 14px; font-family: 'IBM Plex Mono', monospace; }
+@media (max-width: 480px) { .chat-window { height: 60vh; } }
+</style>
+</head>
+<body>
+
+<div class="page">
+  <div class="ticket">
+    <div class="ticket-header">
+      <div class="ticket-id"></div>
+      <div class="status"><span class="dot"></span>LIVE</div>
+    </div>
+
+    <div class="brand">
+      <h1>ChatCare</h1>
+      <p>Rule-based support assistant — ask about orders, refunds, delivery, payments, or just say hi.</p>
+    </div>
+
+    <div class="chat-window" id="chat-window">
+      <div class="msg bot">
+        <span class="who">BOT</span>
+        Hello! 👋 Main ChatCare hoon, aapki customer service assistant. Aapki kaise madad kar sakti hoon?
+      </div>
+    </div>
+
+    <div class="quick-replies">
+      <button class="chip" data-text="Order status kaise check karu?">Order status</button>
+      <button class="chip" data-text="Refund kaise milega?">Refund</button>
+      <button class="chip" data-text="Delivery mein kitna time lagega?">Delivery time</button>
+      <button class="chip" data-text="Payment fail ho gaya">Payment issue</button>
+    </div>
+
+    <form id="chat-form" autocomplete="off">
+      <input type="text" id="user-input" placeholder="Type your message..." required />
+      <button type="submit">Send</button>
+    </form>
+  </div>
+
+  <p class="footnote">Built with HTML + CSS + JavaScript · Rule-based NLP demo project</p>
+</div>
+
+<script>
+const INTENTS = {
+  greeting: {
+    keywords: ["hi", "hello", "hey", "namaste", "good morning", "good evening"],
+    responses: [
+      "Hello! 👋 Main ChatCare hoon, aapki customer service assistant. Aapki kaise madad kar sakti hoon?",
+      "Hi there! Welcome. Aap order, refund, ya delivery se related kuch bhi pooch sakte hain."
+    ]
+  },
+  order_status: {
+    keywords: ["order status", "track order", "where is my order", "order kaha hai", "tracking"],
+    responses: [
+      "Aap apna order status yahan track kar sakte hain: 'My Orders' section mein jaakar order ID dalein. Agar problem ho rahi hai, please apna Order ID share karein."
+    ]
+  },
+  refund: {
+    keywords: ["refund", "return", "paisa wapas", "money back", "cancel order"],
+    responses: [
+      "Refund ke liye: Order History > 'Return/Refund' option select karein. Refund usually 5-7 business days mein original payment method mein aa jata hai."
+    ]
+  },
+  delivery_time: {
+    keywords: ["delivery time", "kab tak aayega", "shipping time", "how long", "delivery date"],
+    responses: [
+      "Standard delivery mein usually 3-5 business days lagte hain. Express delivery 1-2 din mein ho jati hai."
+    ]
+  },
+  payment: {
+    keywords: ["payment", "payment failed", "upi", "credit card", "debit card", "paise kate"],
+    responses: [
+      "Payment related issue ke liye: agar paise kat gaye hain lekin order confirm nahi hua, wo amount 24-48 hours mein automatically refund ho jata hai."
+    ]
+  },
+  contact_human: {
+    keywords: ["talk to agent", "human", "customer care number", "call", "representative"],
+    responses: [
+      "Aap humari Customer Care team se 9AM-9PM (Mon-Sat) call kar sakte hain, ya support@example.com par email kar sakte hain."
+    ]
+  },
+  how_are_you: {
+    keywords: ["how are you", "kaise ho", "kaisi ho", "kya haal", "kya hal hai"],
+    responses: [
+      "Main bilkul badhiya hoon, shukriya poochne ke liye! 😊 Aap batao, kaise ho aur kis cheez mein madad chahiye?",
+      "Main to ek bot hoon, hamesha theek rehti hoon! 😄 Aap sunao, kya chal raha hai?"
+    ]
+  },
+  bot_identity: {
+    keywords: ["your name", "who are you", "tumhara naam", "aapka naam", "tum kaun ho"],
+    responses: [
+      "Main ChatCare hoon - ek chatbot jo customer service mein help karne ke liye banaya gaya hai, lekin aap mujhse general baatein bhi kar sakte hain. 😊"
+    ]
+  },
+  capabilities: {
+    keywords: ["what can you do", "tum kya kar sakte ho", "kya kar sakti ho", "help kar sakte ho"],
+    responses: [
+      "Main order status, refund, delivery time aur payment issues mein help kar sakti hoon. Iske alawa aap general baatein bhi kar sakte hain mujhse - jaise haal-chaal, jokes, ya bas gap-shap! 😄"
+    ]
+  },
+  joke: {
+    keywords: ["joke", "chutkula", "hasao", "funny"],
+    responses: [
+      "Ek chota sa joke: Customer ne pucha 'Order kahan hai?' Delivery boy bola 'Bas 2 minute mein aa raha hoon' - 3 ghante se wahi bol raha hai! 😂",
+      "Programmer se pucha gaya uska naam - usne bola 'undefined' 😂"
+    ]
+  },
+  thanks: {
+    keywords: ["thanks", "thank you", "shukriya", "dhanyawad"],
+    responses: [
+      "Aapka swagat hai! 😊 Aur kuch help chahiye?",
+      "Koi baat nahi! Hamesha khushi hui help karke."
+    ]
+  },
+  bye: {
+    keywords: ["bye", "goodbye", "see you", "alvida", "chalta hoon"],
+    responses: ["Alvida! Din acha ho aapka. Phir kabhi help chahiye to zaroor aana. 👋"]
+  }
+};
+
+const FALLBACKS = [
+  "Hmm, ye main poori tarah samajh nahi paayi 🤔. Aap customer service se related (order, refund, delivery, payment) kuch pooch sakte hain, ya bas normal baat bhi kar sakte hain!",
+  "Maaf kijiye, thoda clear karke bata sakte hain? Main customer queries ke saath-saath halki-phulki baatein bhi kar sakti hoon 😊"
+];
+
+function similarity(a, b) {
+  if (a === b) return 1;
+  const longer = a.length > b.length ? a : b;
+  const shorter = a.length > b.length ? b : a;
+  if (longer.length === 0) return 1;
+  const editDistance = levenshtein(longer, shorter);
+  return (longer.length - editDistance) / longer.length;
+}
+
+function levenshtein(a, b) {
+  const matrix = [];
+  for (let i = 0; i <= b.length; i++) matrix[i] = [i];
+  for (let j = 0; j <= a.length; j++) matrix[0][j] = j;
+  for (let i = 1; i <= b.length; i++) {
+    for (let j = 1; j <= a.length; j++) {
+      if (b.charAt(i - 1) === a.charAt(j - 1)) {
+        matrix[i][j] = matrix[i - 1][j - 1];
+      } else {
+        matrix[i][j] = Math.min(
+          matrix[i - 1][j - 1] + 1,
+          matrix[i][j - 1] + 1,
+          matrix[i - 1][j] + 1
+        );
+      }
+    }
+  }
+  return matrix[b.length][a.length];
+}
+
+function getBestIntent(message) {
+  const clean = message.toLowerCase().trim();
+  const words = clean.split(/\s+/);
+
+  for (const [intentName, data] of Object.entries(INTENTS)) {
+    for (const keyword of data.keywords) {
+      const pattern = new RegExp("\\b" + keyword.replace(/[.*+?^${}()|[\]\\]/g, "\\$&") + "\\b");
+      if (pattern.test(clean)) return intentName;
+    }
+  }
+
+  let bestScore = 0;
+  let bestIntent = null;
+  for (const [intentName, data] of Object.entries(INTENTS)) {
+    for (const keyword of data.keywords) {
+      for (const kw of keyword.split(" ")) {
+        for (const w of words) {
+          const score = similarity(kw, w);
+          if (score > bestScore) {
+            bestScore = score;
+            bestIntent = intentName;
+          }
+        }
+      }
+    }
+  }
+
+  return bestScore >= 0.75 ? bestIntent : null;
+}
+
+function getResponse(message) {
+  if (!message || !message.trim()) return "Please kuch type karein taaki main aapki help kar sakoon.";
+
+  const mathAnswer = tryMath(message);
+  if (mathAnswer !== null) return mathAnswer;
+
+  const intent = getBestIntent(message);
+  if (intent && INTENTS[intent]) {
+    const responses = INTENTS[intent].responses;
+    return responses[Math.floor(Math.random() * responses.length)];
+  }
+  return FALLBACKS[Math.floor(Math.random() * FALLBACKS.length)];
+}
+
+function tryMath(message) {
+  const cleaned = message.replace(/\s+/g, "");
+  const match = cleaned.match(/^(-?\d+(\.\d+)?)([+\-*x×\/])(-?\d+(\.\d+)?)\??$/i);
+  if (!match) return null;
+
+  const a = parseFloat(match[1]);
+  const op = match[3].toLowerCase();
+  const b = parseFloat(match[4]);
+  let result;
+
+  if (op === "+") result = a + b;
+  else if (op === "-") result = a - b;
+  else if (op === "*" || op === "x" || op === "×") result = a * b;
+  else if (op === "/") {
+    if (b === 0) return "Kisi number ko 0 se divide nahi kar sakte! 😅";
+    result = a / b;
+  } else return null;
+
+  return `${a} ${op} ${b} = ${result} 🧮`;
+}
+
+const chatWindow = document.getElementById("chat-window");
+const chatForm = document.getElementById("chat-form");
+const userInput = document.getElementById("user-input");
+
+function addMessage(text, sender) {
+  const msg = document.createElement("div");
+  msg.className = `msg ${sender}`;
+  const who = sender === "user" ? "YOU" : "BOT";
+  msg.innerHTML = `<span class="who">${who}</span>${text}`;
+  chatWindow.appendChild(msg);
+  chatWindow.scrollTop = chatWindow.scrollHeight;
+}
+
+function sendMessage(text) {
+  if (!text.trim()) return;
+  addMessage(text, "user");
+  userInput.value = "";
+  setTimeout(() => addMessage(getResponse(text), "bot"), 300);
+}
+
+chatForm.addEventListener("submit", (e) => {
+  e.preventDefault();
+  sendMessage(userInput.value);
+});
+
+document.querySelectorAll(".chip").forEach((chip) => {
+  chip.addEventListener("click", () => sendMessage(chip.dataset.text));
+});
+</script>
+</body>
+</html>
